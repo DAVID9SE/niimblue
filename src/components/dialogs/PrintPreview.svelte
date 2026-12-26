@@ -26,6 +26,7 @@
   import { LocalStoragePersistence } from "$/utils/persistence";
   import MdIcon from "$/components/basic/MdIcon.svelte";
   import { Toasts } from "$/utils/toasts";
+  import { alignToPrinthead } from "$/utils/printhead_align";
   import { CustomCanvas } from "$/fabric-object/custom_canvas";
   import { FileUtils } from "$/utils/file_utils";
   import AppModal from "$/components/basic/AppModal.svelte";
@@ -162,7 +163,7 @@
         console.log("Printing page", currentPage);
         await generatePreviewData(currentPage);
         const encoded: EncodedImage = ImageEncoder.encodeCanvas(
-          previewCanvas,
+          alignToPrinthead(previewCanvas, labelProps.printDirection, $printerMeta?.model),
           opts.pageColor!,
           labelProps.printDirection,
         );
