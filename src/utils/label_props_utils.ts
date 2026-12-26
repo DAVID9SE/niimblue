@@ -74,6 +74,14 @@ export class LabelPropsUtils {
     throw lastError;
   }
 
+  /**
+   * Cloud has no label shape field, round labels can be recognized only by name.
+   * For example: "T31*31-215round", "T31*31-215白色圆(直径30)", but not "圆角" (rounded corners).
+   */
+  static isRoundLabel(width: number, height: number, names: string[]): boolean {
+    return width === height && names.some((name) => /round(?!ed)|circle|circular|[圆圓](?!角)/i.test(name));
+  }
+
   private static async fetchCloudPreset(endpoint: string, barcode: string, dpmm: number): Promise<LabelProps> {
     const resp = await fetch(endpoint, {
       method: "POST",
@@ -97,6 +105,7 @@ export class LabelPropsUtils {
     }
 
     const title = parsed.data.labelNames.find((o) => o.languageCode === "en")?.name || parsed.data.name || "";
+    const names = [parsed.data.name ?? "", ...parsed.data.labelNames.map((o) => o.name)];
     let printDirection: PrintDirection = parsed.data.rotate % 180 == 90 ? "left" : "top";
     const canvasRotate = parsed.data.canvasRotate % 180 == 90;
     let width = parsed.data.width;
@@ -118,7 +127,7 @@ export class LabelPropsUtils {
       inputAreas: parsed.data.inputAreas,
       printDirection,
       title,
-      shape: "rounded_rect",
+      shape: this.isRoundLabel(width, height, names) ? "circle" : "rounded_rect",
     };
 
     if (parsed.data.isCable) {

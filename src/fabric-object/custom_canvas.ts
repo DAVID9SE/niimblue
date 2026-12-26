@@ -289,11 +289,14 @@ export class CustomCanvas extends fabric.Canvas {
       return;
     }
 
-    // Disable further actions for circle labels, just render
+    // Circle labels have no tail, splits and input areas (cloud provides only a text box inscribed in the circle)
     if (this.labelProps.shape === "circle") {
       ctx.beginPath();
       ctx.arc(this.width / 2, this.height / 2, this.height / 2, 0, 2 * Math.PI);
       ctx.fill();
+      ctx.clip();
+      this.renderGrid(ctx);
+      this.renderPrintheadDeadZones(ctx);
       ctx.restore();
       return;
     }
@@ -405,55 +408,67 @@ export class CustomCanvas extends fabric.Canvas {
 
     ctx.stroke();
 
-    // Draw grid
-    if (this.gridEnabled) {
-      ctx.setLineDash([]);
-      ctx.strokeStyle = "rgba(100, 100, 255, 0.25)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-
-      const step = GRID_SIZE * 5;
-      for (let x = bb.startX + step; x < bb.endX; x += step) {
-        ctx.moveTo(x, bb.startY);
-        ctx.lineTo(x, bb.endY);
-      }
-      for (let y = bb.startY + step; y < bb.endY; y += step) {
-        ctx.moveTo(bb.startX, y);
-        ctx.lineTo(bb.endX, y);
-      }
-      ctx.stroke();
-    }
-
-    // Draw dead zones beyond the printhead, the printable part is centered
-    if (this.printheadSize > 0) {
-      const isVertical = this.labelProps.printDirection === "top";
-      const dim = isVertical ? this.width : this.height;
-
-      if (dim !== undefined && dim > this.printheadSize) {
-        const cw = this.width ?? 1;
-        const ch = this.height ?? 1;
-        const excess = dim - this.printheadSize;
-        const deadStart = Math.floor(excess / 2);
-        const deadEnd = excess - deadStart;
-
-        const zones: DeadZone[] = isVertical
-          ? [
-              { x: 0, y: 0, w: deadStart, h: ch, borderX: deadStart },
-              { x: cw - deadEnd, y: 0, w: deadEnd, h: ch, borderX: cw - deadEnd },
-            ]
-          : [
-              { x: 0, y: 0, w: cw, h: deadStart, borderY: deadStart },
-              { x: 0, y: ch - deadEnd, w: cw, h: deadEnd, borderY: ch - deadEnd },
-            ];
-
-        zones.forEach((zone) => this.renderDeadZone(ctx, zone));
-      }
-    }
+    this.renderGrid(ctx);
+    this.renderPrintheadDeadZones(ctx);
 
     // Draw input areas as green hatched zones
     (this.labelProps.inputAreas ?? []).forEach((area) => this.renderInputArea(ctx, area));
 
     ctx.restore();
+  }
+
+  private renderGrid(ctx: CanvasRenderingContext2D) {
+    if (!this.gridEnabled) {
+      return;
+    }
+
+    const bb = this.getLabelBounds();
+
+    ctx.setLineDash([]);
+    ctx.strokeStyle = "rgba(100, 100, 255, 0.25)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+
+    const step = GRID_SIZE * 5;
+    for (let x = bb.startX + step; x < bb.endX; x += step) {
+      ctx.moveTo(x, bb.startY);
+      ctx.lineTo(x, bb.endY);
+    }
+    for (let y = bb.startY + step; y < bb.endY; y += step) {
+      ctx.moveTo(bb.startX, y);
+      ctx.lineTo(bb.endX, y);
+    }
+    ctx.stroke();
+  }
+
+  /** Draw dead zones beyond the printhead, the printable part is centered */
+  private renderPrintheadDeadZones(ctx: CanvasRenderingContext2D) {
+    if (this.printheadSize <= 0) {
+      return;
+    }
+
+    const isVertical = this.labelProps.printDirection === "top";
+    const dim = isVertical ? this.width : this.height;
+
+    if (dim !== undefined && dim > this.printheadSize) {
+      const cw = this.width ?? 1;
+      const ch = this.height ?? 1;
+      const excess = dim - this.printheadSize;
+      const deadStart = Math.floor(excess / 2);
+      const deadEnd = excess - deadStart;
+
+      const zones: DeadZone[] = isVertical
+        ? [
+            { x: 0, y: 0, w: deadStart, h: ch, borderX: deadStart },
+            { x: cw - deadEnd, y: 0, w: deadEnd, h: ch, borderX: cw - deadEnd },
+          ]
+        : [
+            { x: 0, y: 0, w: cw, h: deadStart, borderY: deadStart },
+            { x: 0, y: ch - deadEnd, w: cw, h: deadEnd, borderY: ch - deadEnd },
+          ];
+
+      zones.forEach((zone) => this.renderDeadZone(ctx, zone));
+    }
   }
 
   private renderDeadZone(ctx: CanvasRenderingContext2D, zone: DeadZone) {
